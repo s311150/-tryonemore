@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <title>重力助推模擬器</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      background: #111;
+      color: #eee;
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 0;
+      padding: 10px;
+    }
+    #controls {
+      margin: 10px;
+      display: grid;
+      grid-template-columns: 200px 200px;
+      gap: 10px;
+    }
+    label {
+      display: flex;
+      justify-content: space-between;
+    }
+    canvas {
+      background: black;
+      margin: 10px;
+      border: 1px solid #555;
+    }
+  </style>
+</head>
+<body>
+  <h2>🚀 重力助推模擬器</h2>
+  
+  <div id="controls">
+    <label>行星質量: <input type="range" id="planetMass" min="500" max="5000" value="2000"></label>
+    <label>行星速度: <input type="range" id="planetV" min="-2" max="2" step="0.1" value="0"></label>
+    <label>飛船速度: <input type="range" id="shipV" min="0.5" max="5" step="0.1" value="2"></label>
+    <label>入射角度 (°): <input type="range" id="angle" min="-60" max="60" step="1" value="0"></label>
+  </div>
+
+  <canvas id="space" width="600" height="400"></canvas>
+  <canvas id="energyChart" width="600" height="200"></canvas>
+
+  <script>
+    const canvas = document.getElementById("space");
+    const ctx = canvas.getContext("2d");
+
+    // 物理參數
+    let G = 5000; // 引力常數 (縮放用)
+    let planet = { x: 300, y: 200, vx: 0, vy: 0, mass: 2000 };
+    let ship;
+    resetShip();
+
+    function resetShip() {
+      let speed = parseFloat(document.getElementById("shipV").value);
+      let angle = parseFloat(document.getElementById("angle").value) * Math.PI / 180;
+      ship = {
+        x: 50, y: 200,
+        vx: speed * Math.cos(angle),
+        vy: speed * Math.sin(angle),
+        path: [],
+        kinetic: []
+      };
+    }
+
+    // Chart.js 動能圖表
+    const energyChart = new Chart(document.getElementById("energyChart"), {
+      type: 'line',
+      data: { labels: [], datasets: [{
+        label: '動能',
+        data: [],
+        borderColor: 'lime',
+        fill: false
+      }]},
+      options: { animation: false, scales: { x: { display: false } } }
+    });
+
+    function update() {
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+
+      // 更新行星參數
+      planet.mass = parseFloat(document.getElementById("planetMass").value);
+      planet.vx = parseFloat(document.getElementById("planetV").value);
+
+      // 更新行星位置
+      planet.x += planet.vx;
+
+      // 計算重力
+      let dx = planet.x - ship.x;
+      let dy = planet.y - ship.y;
+      let r2 = dx*dx + dy*dy;
+      let r = Math.sqrt(r2);
+      let F = G * planet.mass / r2;
+      let ax = F * dx / r;
+      let ay = F * dy / r;
+
+      // 更新飛船速度與位置
+      ship.vx += ax * 0.01;
+      ship.vy += ay * 0.01;
+      ship.x += ship.vx;
+      ship.y += ship.vy;
+
+      // 繪製行星
+      ctx.beginPath();
+      ctx.arc(planet.x, planet.y, 10, 0, 2*Math.PI);
+      ctx.fillStyle = "blue";
+      ctx.fill();
+
+      // 繪製飛船
+      ctx.beginPath();
+      ctx.arc(ship.x, ship.y, 4, 0, 2*Math.PI);
+      ctx.fillStyle = "red";
+      ctx.fill();
+
+      // 記錄軌跡
+      ship.path.push({x: ship.x, y: ship.y});
+      ctx.beginPath();
+      ctx.moveTo(ship.path[0].x, ship.path[0].y);
+      for (let p of ship.path) ctx.lineTo(p.x, p.y);
+      ctx.strokeStyle = "lime";
+      ctx.stroke();
+
+      // 記錄動能
+      let KE = 0.5 * (ship.vx**2 + ship.vy**2);
+      ship.kinetic.push(KE);
+      energyChart.data.labels.push("");
+      energyChart.data.datasets[0].data.push(KE);
+      if (energyChart.data.labels.length > 200) {
+        energyChart.data.labels.shift();
+        energyChart.data.datasets[0].data.shift();
+      }
+      energyChart.update();
+    }
+
+    setInterval(update, 20);
+
+    // 參數調整後重設飛船
+    document.getElementById("shipV").addEventListener("input", resetShip);
+    document.getElementById("angle").addEventListener("input", resetShip);
+  </script>
+</body>
+</html>
